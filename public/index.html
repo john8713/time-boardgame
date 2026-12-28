@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <title>타임 패러독스 · TIME PARADOX</title>
+    <meta name="theme-color" content="#1e2650" />
+    <link rel="icon" href="./icon.png" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="sky"></div>
+    <canvas id="table" aria-label="게임 테이블"></canvas>
+    <div id="hud">
+      <div id="prompt" role="status" aria-live="polite"></div>
+      <section id="eras" aria-label="시간선"></section>
+      <span id="round"></span>
+      <nav id="tools" aria-label="보기 도구"></nav>
+      <aside id="players"></aside><button id="forecast" data-cmd="future"></button>
+      <aside id="missions"></aside>
+      <section id="acts"></section>
+      <section id="hand" aria-label="손패"></section>
+    </div>
+    <div id="notice" role="alert"></div>
+    <div id="banner" aria-hidden="true"></div>
+    <aside id="log" aria-label="게임 기록" inert></aside>
+    <main id="title" hidden></main>
+    <dialog id="modal"></dialog>
+    <dialog id="book" aria-label="규칙서"></dialog>
+    <div id="loading"><div><h1>타임 패러독스</h1><p>시간선을 펼치는 중입니다</p></div></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

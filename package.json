@@ -1,0 +1,18 @@
+{
+  "name": "time-paradox-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "standalone": "node tools/standalone.mjs",
+    "start": "node server.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check:deploy": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11",
+    "wrangler": "4.177.0"
+  }
+}
