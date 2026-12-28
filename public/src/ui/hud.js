@@ -164,7 +164,7 @@ export function hud(g, v, viewer, era, ui = {}) {
       .map((c, i) => {
         const x = i - (list.length - 1) / 2
         return `<button class="card ${ui.deal || !old.has(c) ? 'deal' : ''}" data-card="${c}" style="--i:${x};--delay:${i * 66}ms;--count:${list.length}" aria-label="${D[c].name}">
- <img draggable="false" src="${cardImage(c)}" alt="${D[c].name}"><em>무료</em></button>`
+ <img draggable="false" src="${cardImage(c)}" alt="${D[c].name}"></button>`
       })
       .join('')
   }
@@ -173,7 +173,6 @@ export function hud(g, v, viewer, era, ui = {}) {
       ok = mine && !!v.cards[c]?.length
     el.classList.toggle('usable', ok)
     el.classList.toggle('dim', mine && !ok)
-    el.classList.toggle('free', ok && v.free.includes(c))
     el.classList.toggle('aiming', ui.aim === c)
   }
 }

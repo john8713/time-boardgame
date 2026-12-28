@@ -41,15 +41,14 @@ test('illegal move, stale action and seat mismatch', () => {
   assert.throws(() => play(next, { type: 'move', x: 2 }))
   assert.throws(() => play(next, { type: 'bid', x: 4, n: 99 }))
 })
-test('free first special and pollution limits', () => {
+test('first special costs one action and pollution limits still apply', () => {
   let g = create(seats(2))
   g.serial = 4
   g.ps[g.turn].hand.push(cid(21))
   g.ps[g.turn].dirt = 4
   assert.ok(!view(g).basic.some((a) => a.type === 'warp'))
   g = play(g, view(g).cards[cid(21)][0])
-  assert.equal(g.ap, 3)
-  assert.equal(g.free, false)
+  assert.equal(g.ap, 2)
   g.ps[g.turn].dirt = 7
   g.ps[g.turn].x = 1
   assert.ok(!view(g).basic.some((a) => a.type === 'bid'))
@@ -286,4 +285,32 @@ for (const [name, key, earlyCount, nowCount, expected] of [
   const s = view(g).scores.find(s=>s.p.id===0)
   assert.equal(s.goal,expected)
   assert.equal(s.total-s.r-s.domainPoints-s.changePoints-3*Number(s.mission),expected?5:0)
+})
+
+test('each 1 AP card costs one, even with a legacy save flag', () => {
+  let g=create(seats(2))
+  const cards=D.filter(c=>c.key===21).map(c=>c.id)
+  g.ps[g.turn].hand=cards.slice()
+  g.free=true
+  for (const [i,c] of cards.entries()) {
+    g=play(g,view(g).cards[c][0])
+    assert.equal(g.ap,2-i)
+  }
+})
+test('at zero AP only printed zero-cost plays are legal', () => {
+  let g=create(seats(2))
+  g.ps[g.turn].hand=[cid(21),cid(10)]
+  const paid=view(g).cards[cid(21)][0]
+  g.ap=0
+  assert.deepEqual(view(g).cards[cid(21)],[])
+  assert.throws(()=>play(g,paid))
+  g=play(g,view(g).cards[cid(10)][0])
+  assert.equal(g.ap,0)
+  assert.equal(g.ps[g.turn].dirt,1)
+})
+test('time acceleration pays its printed cost before gaining two AP',()=>{
+  let g=create(seats(2))
+  g.ps[g.turn].hand=[cid(39)]
+  g=play(g,view(g).cards[cid(39)][0])
+  assert.equal(g.ap,4)
 })

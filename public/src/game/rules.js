@@ -149,7 +149,7 @@ function eventCard(p, c, detail = '') {
 const cardIds = (type) => D.filter((d) => d.type === type).map((d) => d.id)
 const EDITION = 502
 // 점수와 카드 순환에 쓰는 값. 화면의 설명도 여기서 읽는다.
-const RULE = { goal: 5, common: 3, field: 0, free: true, help: 2, gap: 2, guard: 3 }
+const RULE = { goal: 5, common: 3, field: 0, help: 2, gap: 2, guard: 3 }
 const privateIds = Object.freeze(cardIds('개인 미션')),
   sharedIds = Object.freeze(cardIds('공통 미션'))
 const futureIds = Object.freeze(cardIds('미래 개변'))
@@ -211,8 +211,6 @@ const changeNames = ['최초 시간 개변'],
   DOMAIN = 3
 // 카드에 0 AP라고 적힌 방해·특수·사전 방어 카드는 행동력을 쓰지 않는다.
 const costFree = (c) => c != null && D[c].price.startsWith('0 AP')
-// 차례마다 처음 쓰는 1 AP 카드 한 장은 행동력을 쓰지 않는다. 워프 카드(타임워프, 자유 좌표)는 빼고 센다.
-const freeCard = (c) => c != null && !!G.free && !costFree(c) && key(c) < 68
 // 1라운드 첫 바퀴에는 아무도 워프할 수 없다.
 const firstLap = () => G.serial <= G.ps.length
 // 선공부터 시계 방향으로 두 개씩 더 받는다.
@@ -367,7 +365,6 @@ function startTurn() {
   let p = now()
   G.ap = 3
   G.bonus = false
-  G.free = RULE.free
   p.shield = false
   p.lock = p.next
   p.next = []
@@ -620,7 +617,7 @@ function plays(c) {
     mine = list(p, p.e),
     isMine = t?.owner === p.id
   if (
-    (!G.ap && !costFree(c) && !freeCard(c)) ||
+    (!G.ap && !costFree(c)) ||
     p.lost ||
     !p.hand.includes(c) ||
     (k >= 45 && k < 56) ||
@@ -727,8 +724,7 @@ function execute(a) {
     finish()
     return
   }
-  if (freeCard(c)) G.free = false
-  else if (!costFree(c)) G.ap--
+  if (!costFree(c)) G.ap--
   if (c != null) {
     eventCard(p, c, a.q != null ? P(a.q).name : ename(p.e)) // Resolve searches and draws before the card can return from the discard pile.
     if (k === 25 || k === 44 || k === 56 || k === 57) remove(p.hand, c)
@@ -1790,7 +1786,7 @@ function aiPlan(p, hard) {
   const ctx = { id, hard, final, weights },
     root = aiRoot(p)
   const width = hard ? 12 : 4,
-    depth = hard ? G.ap + Number(!G.bonus) + Number(!!G.free) : Math.min(2, G.ap + Number(!!G.free))
+    depth = Math.max(1, hard ? G.ap + Number(!G.bonus) : Math.min(2, G.ap))
   let answer = { type: 'end' },
     peak = aiScore(ctx) + (final ? 0.000001 : -0.001),
     beam = [{ g: root, extra: 0 }],
@@ -1874,7 +1870,7 @@ function aiPlan(p, hard) {
             bestPath = path
             answer = first
           }
-          if ((remaining || G.free) && step + 1 < depth) {
+          if (remaining && step + 1 < depth) {
             let score = value + remaining * (final ? 1.8 : 1.5)
             if (final && hard) score += aiPosition(aiCounts()[id], hard) * 0.75
             next.push({ g: G, extra, first, score, path, warped: node.warped || a.type === 'warp' })
@@ -2155,7 +2151,7 @@ function bot() {
     hard = p.level === 'hard',
     t = pending()
   if (t) return aiChoice(p, t, hard)
-  if (!G.ap && !G.free) return { type: 'end' }
+  if (!G.ap && !p.hand.some(c => costFree(c) && plays(c).length)) return { type: 'end' }
   if (p.level === 'easy') return easyAction(p)
   return aiPlan(p, hard)
 }
@@ -2201,7 +2197,6 @@ export function view(game) {
     cards: t || G.done ? {} : Object.fromEntries(p.hand.map((c) => [c, plays(c)])),
     options: t && !G.done ? choices() : [],
     scores: rank(),
-    free: p.hand.filter(freeCard),
   }
 }
 export function advance(game, id, action, revision) {

@@ -235,8 +235,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: roun
 .card.usable { --lift: calc(var(--i) * var(--i) * 1.6px - var(--w) * 0.08); box-shadow: 0 0 0 3px #ffd46b, 0 3px 12px #0a0d2480; }
 .card.dim img { filter: brightness(0.66) saturate(0.7); }
 .card.aiming { --lift: calc(var(--w) * -0.36); }
-.card em { display: none; position: absolute; top: -10px; left: 4px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 7px; background: #bfe0a8; font: 700 12.5px/1.5 Body, sans-serif; }
-.card.free em { display: block; }
 @media (hover: hover) {
   .card:hover { z-index: 9; transform: translate(var(--shift), calc(var(--w) * -0.97)) scale(1.45); }
   .card:hover img { filter: none; }
@@ -636,3 +634,48 @@ figcaption { font-size: 14.5px; font-weight: 700; text-align: center; }
 
 .influence-chips {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:8px auto 16px}
 .influence-chips span {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:2px solid var(--owner);box-shadow:inset 0 0 0 2px #fff6de,0 2px 0 #14244366;background:var(--owner);color:#fff;font-weight:900;font-size:19px;text-shadow:0 1px 2px #15213499}
+
+/* 규칙서 2.5 */
+#book .pages { background: #09152f; border: 1px solid #c1a071; }
+#book .page { color: #152643; background: #fafbf9; word-break: keep-all; overflow-wrap: anywhere; }
+#book .page:before {display:none}
+#book .spread .page:not(.front) {padding:0 50px 48px;}
+#book .page h3 {background:#0a1c40 var(--sky) center right/cover no-repeat; color:#fff; margin:0 -50px 18px; padding:16px 105px 19px 50px; font-size:29px; font-weight:400; line-height:1.26;border:0;}
+#book .page h3 small {display:block;color:#f5d49b; font:700 12px/1.4 Body,sans-serif;letter-spacing:.14em;margin-bottom:8px;}
+#book .page h4 {margin:0;}
+#book .page footer {border-top:1px solid #c6b088;padding-top:8px;left:50px;right:50px;color:var(--tone);text-align:right}
+#book .page footer b {font-family:Body,sans-serif;font-weight:700}
+#book .page .body aside {background:color-mix(in srgb,var(--tone) 6%,white);border:0;border-left:4px solid var(--tone);border-radius:0;}
+#book .page aside p+p {margin-top:6px}
+#book .page td {background:#e5edf5;color:#182743;}
+#book .page tr:nth-child(even) td {background:#f2f5f8;}
+#book .page th {background:var(--tone);color:white}
+#book .page .toc button {padding:4px 0;color:#172943;font-size:17px}
+#book .page .toc b {font:700 16px Body,sans-serif;color:var(--tone)}
+#book .page .toc button:hover {background:#e1edf7}
+#book .front {background:#071128}
+#book .cover {position:relative;display:block;min-height:0;height:auto;width:100%;aspect-ratio:5/7;background-size:100% 100%;color:#f6f5ed;text-align:center;box-shadow:none;padding:0;container-type:inline-size;}
+#book .cover>* {position:absolute;left:0;right:0;transform:translateY(-50%);margin:0}
+#book .cover strong {top:69%;font:700 3.7cqw Georgia,serif;letter-spacing:.24em;color:#f3cf95}
+#book .cover h2 {top:75.4%;font:400 7.6cqw/1.2 Title,serif;color:white}
+#book .cover p {top:81.4%;font:700 3.3cqw Body,sans-serif;color:#afe9f3}
+#book .cover small {top:90.5%;font:500 3cqw/1.9 Body,sans-serif}
+#book .single .page:not(.front) {padding:0 15px 25px;border:0}
+#book .single .page h3 {margin:0 -15px 18px;font-size:clamp(19px,5.3vw,26px);padding:13px 18px 18px;background-position:left center}
+#book .single .body {font-size:16px;line-height:1.65}
+#book .single .line {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#book .single .line b {font-size:13px}
+#book .single .body td,#book .single .body th {padding:6px 4px;white-space:normal;word-break:normal;}
+#book .single .body td:first-child {min-width:53px;}
+#book .single .body .hues span {font-size:13px;}
+#book .single .trio img {width:29%;height:auto;object-fit:contain}
+#book .single .pair .ring span b {width:20px;height:20px;line-height:16px;font-size:12px;border-width:2px}
+#book .single .pair .ring em {font-size:11px;}
+#book .single .pair figcaption {font-size:12px;}
+#book .single .swap img {width:38%;height:auto;}
+#book .single .swap b {font-size:12px;}
+#book .single .front .body {align-content:center;}
+#book .nav {background:#10203d;color:#f5d6a0;border:1px solid #c49c61}
+#book .trio img { aspect-ratio:63/88; height:auto; object-fit:contain; align-self:start; }
+#book .spread .trio img {width:136px;height:190px}
+#book .single .trio img:first-child:nth-last-child(2),#book .single .trio img:first-child:nth-last-child(2) ~ img {width:40%}
