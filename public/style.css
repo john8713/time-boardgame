@@ -635,7 +635,7 @@ figcaption { font-size: 14.5px; font-weight: 700; text-align: center; }
 .influence-chips {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:8px auto 16px}
 .influence-chips span {display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:2px solid var(--owner);box-shadow:inset 0 0 0 2px #fff6de,0 2px 0 #14244366;background:var(--owner);color:#fff;font-weight:900;font-size:19px;text-shadow:0 1px 2px #15213499}
 
-/* 규칙서 2.5 */
+/* 규칙서 기본 레이아웃 */
 #book .pages { background: #09152f; border: 1px solid #c1a071; }
 #book .page { color: #152643; background: #fafbf9; word-break: keep-all; overflow-wrap: anywhere; }
 #book .page:before {display:none}
@@ -669,9 +669,6 @@ figcaption { font-size: 14.5px; font-weight: 700; text-align: center; }
 #book .single .body td:first-child {min-width:53px;}
 #book .single .body .hues span {font-size:13px;}
 #book .single .trio img {width:29%;height:auto;object-fit:contain}
-#book .single .pair .ring span b {width:20px;height:20px;line-height:16px;font-size:12px;border-width:2px}
-#book .single .pair .ring em {font-size:11px;}
-#book .single .pair figcaption {font-size:12px;}
 #book .single .swap img {width:38%;height:auto;}
 #book .single .swap b {font-size:12px;}
 #book .single .front .body {align-content:center;}
@@ -679,3 +676,82 @@ figcaption { font-size: 14.5px; font-weight: 700; text-align: center; }
 #book .trio img { aspect-ratio:63/88; height:auto; object-fit:contain; align-self:start; }
 #book .spread .trio img {width:136px;height:190px}
 #book .single .trio img:first-child:nth-last-child(2),#book .single .trio img:first-child:nth-last-child(2) ~ img {width:40%}
+/* 규칙서 2.6 | 그림의 이름은 읽기용 표기, 숫자는 영향력 */
+#book .page { background:#fffefa;color:#162843; }
+#book .spread .page h3 {font-size:28px;text-wrap:balance;padding-right:101px}
+#book .body p,#book .body li {text-wrap:pretty}
+#book .body aside {border:0;padding:12px 16px;background:#ebf2f4;border-radius:8px}
+#book .page .body aside {border:none;background:#ebf2f4;border-radius:8px}
+#book .body aside>b {color:var(--tone);font-size:1.05em;margin-bottom:4px}
+#book .body aside>b:before {content:'';display:block;width:23px;height:2px;background:#b78742;margin-bottom:3px}
+#book .body .total {text-align:center;color:var(--tone);font-size:1.32em;font-weight:700}
+#book .page .body h4 {font-size:1.12em;margin-bottom:-6px}
+#book .page .body h4:before {content:'';display:inline-block;transform:rotate(45deg);width:7px;height:7px;background:#b78742;margin:0 10px 3px 1px}
+#book .page .body ol[start="3"]{counter-reset:n 2}
+#book .body ul>li:before {border-radius:0;transform:rotate(45deg);background:#b78742;width:6px;height:6px}
+#book .body table td,#book .body table th {padding:7px 9px;border:1px solid #fffefa;border-width:1px 0;line-height:1.43}
+#book .body th {background:#162843;font-weight:700}
+#book .body td:first-child {color:var(--tone);font-weight:700}
+#book .book-open table :is(td,th),#book .book-first table :is(td,th) {text-align:center}
+#book .page .body .order {color:#162843;background:#e8f0f7;padding:7px 14px;border-radius:5px;font-size:.93em;font-weight:700}
+#book .page .line span {border:0;background:#dcefea;border-radius:6px}
+#book .page .line span.shut {background:#edf0f3}
+#book .page .line small {color:#006860;font-weight:700}
+#book .page .line .shut small {color:#435973}
+#book .page .dirt span {color:#fff;border:none;border-radius:7px}
+#book .page .dirt .a {background:#16625c}
+#book .page .dirt .b {background:#8b5714}
+#book .page .dirt .c {background:#9b3b35}
+#book .page .swap span {padding:3px;background:#eaf0f5;border-radius:6px}
+#book .page .swap i {font-style:normal;color:#9d682b;margin-inline:7px}
+#book .cards p {padding-bottom:6px;border-bottom:1px solid #d6dfe7}
+#book .cards p b {color:var(--tone)}
+#book .cards small {color:#435973;}
+#book .cards img {box-shadow:0 1px 4px #0c173330}
+#book .page .toc button {padding-inline:10px}
+#book .page .toc button:is(:nth-child(1),:nth-child(3),:nth-child(5),:nth-child(18),:nth-child(19),:nth-child(21)){background:#edf2f5;font-weight:700}
+#book .page .toc i {border-bottom:1px solid #d5dfe3}
+#book .page .toc button:hover {background:#dae8f2}
+#book .page .scene {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:center;gap:18px}
+#book .page .legend {display:grid;gap:10px}
+#book .page .legend section {padding:12px 16px;color:#006b67;background:#e6f4f0;border-radius:8px;line-height:1.6}
+#book .page .legend section+section {color:#af382b;background:#fbede7}
+#book .page .legend b {display:inline-block;border-radius:30px;color:white;background:#006b67;padding:0 12px;margin-right:10px;}
+#book .page .legend section+section b {background:#af382b}
+#book .page .legend small {font-size:.9em;font-weight:700}
+#book .page .legend strong {display:block;margin-top:7px;color:#162843}
+#book .page .legend span {font-size:.94em;font-weight:700}
+#book .page .ring {align-self:start;grid-template-columns:minmax(0,1fr);margin:0}
+#book .page .ring div {width:100%;container-type:inline-size}
+#book .page .ring span {width:38%}
+#book .page .ring span.target {filter:drop-shadow(0 0 2px #0c1b35)}
+#book .page .ring span.target:before {content:'';position:absolute;inset:-2px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:#d6952a}
+#book .page .ring span b {left:50%;top:50%;transform:translate(-50%,-50%);height:auto;width:auto;line-height:1.56;font-size:6cqw;padding-inline:2.85cqw;border:.67cqw solid #fff;border-radius:10cqw;white-space:nowrap;background:#006b67}
+#book .page .ring span b[data-owner="1"] {background:#af382b}
+#book .page .ring em {font:700 5.6cqw/1.15 Body,sans-serif;width:38%;background:#162843;color:#ffdfab}
+#book .page .ring em:after,#book .page .ring em:before {content:'';position:absolute;width:1.1cqw;height:1.1cqw;transform:rotate(45deg);top:23%;background:#d1ad71}
+#book .page .ring em:after {top:74%}
+#book .page .pair {position:relative;gap:24px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#book .page .pair:after {content:'→';position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-weight:bold;font-size:22px;color:#9d682b}
+#book .page .pair figcaption {padding:4px 0;background:#e8eef4;width:100%;border-radius:5px;text-align:center;font-size:14px;color:#162843;font-weight:bold}
+#book .single .body table :is(td,th) {white-space:normal;padding:6px 4px;word-break:keep-all;font-size:13.5px}
+#book .single .book-parts tr>:nth-child(2) {min-width:48px}
+#book .single .book-parts tr>:first-child {width:26%}
+#book .single :is(.book-act,.book-supply) tr>:first-child {width:24%}
+#book .single .page .legend section {padding:10px 9px;font-size:14px}
+#book .single .page .legend b {padding:0 9px;margin-right:5px}
+#book .single .page .scene {grid-template-columns:1fr;justify-items:center;gap:10px}
+#book .single .page .legend {grid-template-columns:1fr 1fr;width:100%;gap:6px}
+#book .single .page .ring {width:min(100%,300px);justify-self:center}
+#book .single .page .pair {grid-template-columns:1fr;gap:32px}
+#book .single .page .pair:after {content:'↓';top:50%}
+#book .single .page .cards p {line-height:1.54}
+#book .single .page .swap i {margin-inline:1px}
+#book .single .page .nav {gap:4px}
+@media(max-width:430px){
+ #book .nav {padding:6px 5px;gap:5px}
+ #book .nav span {font-size:14px;min-width:72px}
+ #book .nav span b {font-size:18px}
+ #book .nav button {padding:6px 9px;font-size:14px}
+ #book .single .page .toc button {font-size:16px}
+}
