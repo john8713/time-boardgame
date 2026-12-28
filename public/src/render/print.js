@@ -173,7 +173,13 @@ export const medal = (n, color) =>
     r(120, 6, fg)
     r(91, 3, fg)
     ticks(48, 116, 21, 4, 3, fg)
-    t(n, 0, 7, 115, fg)
+    if (color) {
+      c.fillStyle = '#fff7e5'
+      c.beginPath()
+      c.arc(0, 0, 87, 0, Math.PI * 2)
+      c.fill()
+      t(n, 0, 5, n >= 10 ? 101 : 127, navy, 'Arial')
+    } else t(n, 0, 7, 115, fg)
   })
 export const shadowMap = () =>
   ink(128, 128, (c, r, t, fill) => {

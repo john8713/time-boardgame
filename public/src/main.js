@@ -1,3 +1,4 @@
+import { influenceTokens } from './game/influence.js'
 import { asset } from './asset.js'
 import { LocalSession } from './net/session.js'
 import { place, fields, direction } from './game/rules.js'
@@ -472,7 +473,7 @@ function player(i) {
         return `<div class="track"><b>${title} ${val}</b>${Array.from({length:8},(_,j)=>`<i class="${Math.min(val,7)===j?'at':''}">${j===7?'7+':j}</i>`).join('')}</div>`
       }).join('')+
       `<table><tr><th>토큰</th><th>오염</th><th>손패</th><th>지역</th><th>지배</th><th>개변</th></tr><tr class="n">${[q.money, q.dirt, q.hand.length, s.r, s.d, q.changed||0].map((x) => `<td>${x}</td>`).join('')}</tr></table>` +
-      `<p>지배 ${s.domainPoints}점 · 최초 개변 ${s.changePoints}점 · 남은 색상 토큰 ${36-s.r}개</p>`+
+      `<p>지배 ${s.domainPoints}점 · 최초 개변 ${s.changePoints}점 · 내 색 토큰 1 · 2 · 5 · 10</p>`+
       v.eras
         .filter((e) => q.e === e.id || e.tiles.some((t) => t.owner === i))
         .map((e) =>
@@ -482,7 +483,7 @@ function player(i) {
               '　' +
               e.tiles
                 .filter((t) => t.owner === i)
-                .map((t) => place(t) + ' ' + t.v)
+                .map((t) => place(t) + ' ' + t.v + (influenceTokens(t.v).length > 1 ? ' (' + influenceTokens(t.v).join('+') + ')' : ''))
                 .join(' / '),
             () => showEra(e.id),
           ),
@@ -694,6 +695,8 @@ function tap(h) {
     tile ? place(tile) : current().name,
     () =>
       `${tile ? '<img class=region src="' + asset('./print/r' + ((tile.id % 5) * 4 + (Math.floor(tile.id / 5) % 4)) + '.webp') + '">' : ''}<p>${tile ? fields[tile.id % 5] + ' · ' + direction[h.id] + ' · ' + (tile.owner < 0 ? '빈 지역' : esc(g.ps[tile.owner].name) + '의 지역 · 영향력 ' + tile.v) : '중앙 · 인접한 모든 지역으로 이동할 수 있습니다.'}</p>` +
+      (tile && tile.owner >= 0 ? '<div class="influence-chips" style="--owner:' + colors[tile.owner] + '">' +
+        influenceTokens(tile.v).map(n => '<span>' + n + '</span>').join(' + ') + '</div>' : '') +
       (tile?.guard || []).map((k) => '<p>' + D.find((d) => d.key === k).name + '</p>').join('') +
       (tile?.block != null ? '<p>공간 봉쇄</p>' : '') +
       (active() && shown() && g.ap && h.id !== v.p.x ? '<p>한 번에 맞닿은 칸으로만 이동할 수 있습니다.</p>' : '') +

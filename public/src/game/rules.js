@@ -215,8 +215,8 @@ const costFree = (c) => c != null && D[c].price.startsWith('0 AP')
 const freeCard = (c) => c != null && !!G.free && !costFree(c) && key(c) < 68
 // 1라운드 첫 바퀴에는 아무도 워프할 수 없다.
 const firstLap = () => G.serial <= G.ps.length
-// 2인전만 선공 18개, 후공 15개. 3·4인전은 선공 15개에서 두 개씩 늘어난다.
-const startMoney = (n, seat) => (n === 2 ? (seat ? 15 : 18) : 15 + 2 * seat)
+// 선공부터 시계 방향으로 두 개씩 더 받는다.
+const startMoney = seat => 15 + 2 * seat
 function scoreBonuses(badges) {
   return badges.reduce((n, yes, i) => n + (yes ? bonusValues[i] : 0), 0)
 }
@@ -277,7 +277,7 @@ function fresh(names, solo, aiSeats = null, levels = [], online = false) {
       id: i,
       name,
       ai: aiSeats ? !!aiSeats[i] : solo && i !== 0,
-      money: startMoney(n, (i - lead + n) % n),
+      money: startMoney((i - lead + n) % n),
       dirt: 0,
       hand: [],
       goal: goals.pop(),
@@ -482,12 +482,12 @@ function stats(p) {
       privateIds.includes(p.goal) &&
       [
         d >= 1 && r >= 6,
-        domains(p).some((e) => e.early),
+        r >= 5 && domains(p).some((e) => e.early),
         colors >= 4,
         counts.slice(0, 7).filter(Boolean).length >= 2,
         tiles.filter((t) => t.v >= 6).length >= 3,
         d >= 1 && p.dirt <= 2,
-        counts[7] >= 2 && r - counts[7] >= 1,
+        counts[7] >= 2,
         best >= 3,
       ][key(p.goal) - 132],
     data = {
@@ -1559,12 +1559,12 @@ function aiCounts() {
       p.id === (pending()?.who ?? G.turn) &&
       [
         s.d >= 1 && s.r >= 6,
-        s.early > 0,
+        s.early > 0 && s.r >= 5,
         s.colors >= 4,
         s.spread - Number(!!s.count[7]) >= 2,
         s.strong >= 3,
         s.d >= 1 && d <= 2,
-        s.count[7] >= 2 && s.r - s.count[7] >= 1,
+        s.count[7] >= 2,
         s.best >= 3,
       ][key(p.goal) - 132]
     s.achieved = commonCards().filter((c) => didMission(c, s))
@@ -1584,12 +1584,13 @@ function aiProgress(s) {
   const priv =
     [
       Math.min(1, s.d) * 0.5 + Math.min(1, s.r / 6) * 0.5,
-      Math.max(...G.es.map((e) => (e.early ? Math.min(count[e.id], 3) / 3 : 0))),
+      0.5 * Math.max(...G.es.map((e) => (e.early ? Math.min(count[e.id], 3) / 3 : 0))) +
+        0.5 * Math.min(1, s.r / 5),
       Math.min(1, s.colors / 4),
       Math.min(s.spread - Number(!!count[7]), 2) / 2,
       Math.min(s.strong, 3) / 3,
       s.d ? 0.8 : 0,
-      0.25 * Math.min(2, count[7]) + Math.min(s.r - count[7], 2) / 4,
+      Math.min(2, count[7]) / 2,
       Math.min(3, s.best) / 3,
     ][k - 132] || 0
   const common = commonCards().reduce((n, c) => {

@@ -52,15 +52,12 @@ export function progress(g, v, c, id) {
     132: () => [least('지배', kings.length, 1), least('지역', mine.length, 6)],
     133: () => [
       { text: `${early?.name ?? '가장 이른 시대'} 지배`, ok: early?.king === id },
-      ...(early && early.king !== id ? [{ text: `지역 ${n(early)}/3`, ok: false }] : []),
+      least('전체 지역', mine.length, 5),
     ],
     134: () => [least('색', color.filter(Boolean).length, 4)],
     135: () => [least('과거 시대', past.filter(n).length, 2)],
     137: () => [least('지배', kings.length, 1), clean(2)],
-    138: () => [
-      least('22세기', now ? n(now) : 0, 2),
-      least('과거', mine.filter((o) => o.e !== now).length, 1),
-    ],
+    138: () => [least('22세기', now ? n(now) : 0, 2)],
     139: () => [least('같은 색', Math.max(...color), 3)],
     140: () => [least('2곳씩 가진 시대', v.eras.filter((e) => n(e) >= 2).length, 2)],
     141: () => [least('지역', mine.length, 4), clean(2)],

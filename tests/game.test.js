@@ -16,7 +16,7 @@ test('91 cards and initial setup', () => {
     assert.equal(v.eras.filter((e) => e.tiles.length).length, 3)
     for (let i = 0; i < n; i++) {
       const p = g.ps[(g.lead + i) % n]
-      assert.equal(p.money, n === 2 ? [18, 15][i] : 15 + 2 * i)
+      assert.equal(p.money, [15, 17, 19, 21][i])
       assert.equal(p.hand.length, 5)
       assert.deepEqual(
         p.hand.slice(0, 2).map((c) => D[c].key),
@@ -244,4 +244,46 @@ for(const mode of ['distance','money','order'])test('fewest regions, shared help
  assert.equal(g.ap,5)
  assert.equal(g.ps[3-g.lead].help,2)
  assert.equal(g.ps[0].help,0)
+})
+
+import { influenceTokens } from '../public/src/game/influence.js'
+test('printed influence tokens preserve the full amount', () => {
+  assert.deepEqual(influenceTokens(0), [])
+  assert.deepEqual(influenceTokens(7), [5, 2])
+  assert.deepEqual(influenceTokens(10), [10])
+  assert.deepEqual(influenceTokens(28), [10, 10, 5, 2, 1])
+  for (let n = 0; n <= 1000; n++) {
+    const tokens = influenceTokens(n)
+    assert.ok(tokens.every(face => [1, 2, 5, 10].includes(face)))
+    assert.equal(tokens.reduce((sum, face) => sum + face, 0), n)
+  }
+})
+
+import { progress } from '../public/src/ui/hud.js'
+for (const [name, key, earlyCount, nowCount, expected] of [
+  ['earliest era ruled with only four total', 133, 3, 1, false],
+  ['earliest era ruled with five across eras', 133, 3, 2, true],
+  ['five in the earliest era alone', 133, 5, 0, true],
+  ['five total without earliest control', 133, 2, 3, false],
+  ['earliest era ruled and six total', 133, 4, 2, true],
+  ['capital only, two regions', 138, 0, 2, true],
+  ['one capital region plus several past regions', 138, 4, 1, false],
+  ['more than two capital regions', 138, 0, 3, true],
+]) test('mission progress and final score: '+name, () => {
+  const g = create(seats(2))
+  const past = view(g).eras.find(e => e.id !== 7 && e.tiles.length)
+  for (const e of g.es) e.early = e.id === past.id
+  g.ps[0].goal = cid(key)
+  for (const [era, count] of [[g.es[past.id], earlyCount], [g.es[7], nowCount]]) {
+    for (const tile of era.tiles.slice(0, count)) Object.assign(tile, {owner:0, v:1})
+    era.king = count >= 3 ? 0 : -1
+  }
+  const hud = progress(g, view(g), cid(key), 0)
+  assert.equal(hud.ok, expected)
+  assert.equal(hud.parts.length, key === 133 ? 2 : 1)
+  assert.equal(view(g).scores.find(s=>s.p.id===0).goal,false)
+  g.done=true
+  const s = view(g).scores.find(s=>s.p.id===0)
+  assert.equal(s.goal,expected)
+  assert.equal(s.total-s.r-s.domainPoints-s.changePoints-3*Number(s.mission),expected?5:0)
 })

@@ -1,3 +1,4 @@
+import { influenceTokens } from '../game/influence.js'
 import { asset } from '../asset.js'
 import * as T from '../../vendor/three.js'
 import {
@@ -247,9 +248,18 @@ export async function makeTable(canvas, callbacks) {
             l.scale.multiplyScalar(t.owner >= 0 ? 0.71 : 0.84)
           }
           if (t.owner >= 0) {
-            const c = coin(a, t.v, -0.83, 0.132, 0.1, colors[t.owner])
-            c.scale.set(1.34, 1.15, 1.34)
-            c.traverse((o) => (o.userData.keep = true))
+            const chips = influenceTokens(t.v)
+            // Spread the first five chips along the free edge. Stack only equal faces.
+            const rows = Math.min(chips.length, 5)
+            const size = [0, 1.34, 1.08, .86, .76, .66][rows]
+            const extra = chips.length - rows
+            chips.forEach((face, j) => {
+              const z = (Math.max(0, j - extra) - (rows - 1) / 2) * size * .65
+              const level = Math.min(j, extra)
+              const c = coin(a, face, -.9 + Math.abs(z) * .44, .132 + level * .144, z, colors[t.owner])
+              c.scale.set(size, 1.15, size)
+              c.traverse((o) => (o.userData.keep = true))
+            })
             const edge = mesh(a, border, owned[t.owner], 0, 0.134, 0)
             edge.castShadow = false
             edge.userData.keep = true
