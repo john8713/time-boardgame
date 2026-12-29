@@ -88,9 +88,9 @@ function timeline(g, v, era, go) {
             .map((t) => `<i style="${t.owner >= 0 ? `background:${colors[t.owner]}` : ''}"></i>`)
             .join('')
         : ''
-      const state = !open ? '닫힘' : e.frozen ? '정체 중' : king ? esc(king.name) + ' 지배' : '지배자 없음'
+      const state = !open ? '닫힘' : e.frozen ? '정체 · '+Math.min(5,e.until)+'R까지' : king ? esc(king.name) + ' 지배' : '지배자 없음'
       return `<button data-era="${e.id}" class="${open ? '' : 'locked'} ${e.id === era ? 'on' : ''} ${v.p.e === e.id && !g.done ? 'now' : ''} ${go.includes(e.id) ? 'go' : ''}" style="--king:${king ? colors[king.id] : 'transparent'}" aria-label="${e.name} · ${state}">
- <img src="${asset('./art/mid' + e.id + '_' + Number(!!e.alt) + '.webp')}" alt=""><span><b>${e.name}</b><small>${state}</small>${e.seen.includes(e.alt)?'<mark title="이 면에서 개변 완료">✓</mark>':''}<u>${cells || icon('lock')}</u></span>
+ <img src="${asset('./art/mid' + e.id + '_' + Number(!!e.alt) + '.webp')}" alt=""><span><b>${e.name}</b><small>${state}</small>${(e.ruled??e.seen).includes(e.alt)?'<mark title="이 면의 최초 지배 완료">✓</mark>':''}<u>${cells || icon('lock')}</u></span>
  <s>${here.map((p) => `<i style="background:${colors[p.id]}" title="${esc(p.name)}"></i>`).join('')}</s></button>`
     })
     .join('')

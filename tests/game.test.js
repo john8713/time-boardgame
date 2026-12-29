@@ -314,3 +314,61 @@ test('time acceleration pays its printed cost before gaining two AP',()=>{
   g=play(g,view(g).cards[cid(39)][0])
   assert.equal(g.ap,4)
 })
+test('2.7 butterfly: owner selects each open future, resume mid-choice, reject wrong era, ignore barrier, one refill',()=>{
+ let g=create(seats(4)),p=g.ps[g.turn], [source,later]=view(g).eras.filter(e=>e.id!==7&&e.tiles.length)
+ for(const q of g.ps)q.hand=[]
+ p.e=source.id;p.x=2
+ for(let i=0;i<2;i++)Object.assign(source.tiles[i],{owner:p.id,v:2})
+ Object.assign(later.tiles[4],{owner:(p.id+1)%4,v:2,guard:[56]})
+ Object.assign(g.es[7].tiles[1],{owner:p.id,v:5})
+ const deck=g.changes.concat(g.forecast)
+ g.forecast=[cid(149),cid(130)];g.changes=deck.filter(c=>!g.forecast.includes(c))
+ g=play(g,{type:'bid',x:2,n:1})
+ g=play(g,view(g).options.find(a=>a.card===cid(149)))
+ assert.equal(view(g).t.e,later.id)
+ assert.throws(()=>play(g,{type:'target',e:7,x:4}))
+ g=JSON.parse(JSON.stringify(play(g,view(g).options[4])))
+ assert.equal(g.es[later.id].tiles[4].v,2)
+ assert.equal(view(g).t.e,7)
+ assert.equal(view(g).p.id,p.id)
+ g=play(g,view(g).options[1])
+ assert.equal(g.es[later.id].tiles[4].v,0)
+ assert.equal(g.es[later.id].tiles[4].owner,-1)
+ assert.deepEqual(g.es[later.id].tiles[4].guard,[])
+ assert.equal(g.es[7].tiles[1].v,2)
+ assert.equal(g.changes[0],cid(130));assert.deepEqual(g.used,[cid(149)])
+ assert.equal(g.forecast.length,2);assert.equal(g.first,p.id)
+})
+test('2.7 co-location except for spatial blockade',()=>{
+ let g=create(seats(2)),p=g.ps[g.turn],q=g.ps[1-p.id];q.x=2
+ assert(view(g).basic.some(a=>a.type==='move'&&a.x===2))
+ g.es[7].tiles[2].block=q.id
+ assert(!view(g).basic.some(a=>a.type==='move'&&a.x===2))
+ delete g.es[7].tiles[2].block
+ g=play(g,{type:'move',x:2});assert.equal(g.ps[p.id].x,q.x)
+})
+test('2.7 special warps respect first lap and dirt',()=>{
+ let g=create(seats(2)),p=g.ps[g.turn];p.e=view(g).eras.find(e=>e.id!==7&&e.tiles.length).id
+ p.hand=[cid(28),cid(29)]
+ for(const c of p.hand)assert.equal(view(g).cards[c].length,0)
+ g.serial=3;p.dirt=4
+ for(const c of p.hand)assert.equal(view(g).cards[c].length,0)
+ p.dirt=3;assert(view(g).cards[cid(29)].length)
+})
+test('2.7 amplified bid vs seven defended by one at dirt seven',()=>{
+ let g=create(seats(2)),p=g.ps[g.turn],q=g.ps[1-p.id];p.x=0;p.hand=[cid(36)];q.hand=[cid(47)];q.dirt=7
+ Object.assign(g.es[7].tiles[0],{owner:q.id,v:7})
+ const a=view(g).cards[cid(36)][0];assert.equal(a.min,4)
+ assert.throws(()=>play(g,{...a,n:3}))
+ g=play(g,{...a,n:4});assert.equal(view(g).t.v,8)
+ g=play(g,{...view(g).options.find(a=>!a.burn&&a.card===cid(47)),n:1})
+ assert.equal(g.es[7].tiles[0].owner,q.id);assert.equal(g.es[7].tiles[0].v,8)
+})
+test('2.7 century 22 first rule once, loss and return',()=>{
+ let g=create(seats(2)),p=g.ps[g.turn];p.hand=[];p.x=2
+ for(let i=0;i<2;i++)Object.assign(g.es[7].tiles[i],{owner:p.id,v:1})
+ g=play(g,{type:'bid',x:2,n:1});assert.deepEqual(g.es[7].ruled,[false]);assert.equal(g.ps[p.id].dirt,3)
+ g.es[7].tiles[2].owner=-1;g.es[7].tiles[2].v=0
+ g=play(g,{type:'money'});assert.equal(g.es[7].king,-1)
+ g=play(g,{type:'bid',x:2,n:1});assert.equal(g.ps[p.id].dirt,3);assert.equal(g.queue.length,0)
+})

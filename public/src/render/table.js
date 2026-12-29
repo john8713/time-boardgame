@@ -232,11 +232,11 @@ export async function makeTable(canvas, callbacks) {
           ? paper['r' + ((t.id % 5) * 4 + (Math.floor(t.id / 5) % 4))]
           : face(
               e.name,
-              e.seen.includes(e.alt) ? '개변 완료' : e.frozen
+              e.frozen
                 ? '정체'
                 : e.id === 7 && g.legacy
                   ? '+' + g.legacy
-                  : e.king >= 0
+                  : (e.ruled??e.seen).includes(e.alt) ? '최초 지배 완료' : e.king >= 0
                     ? g.ps[e.king].name.slice(0, 6) + ' 지배'
                     : '',
             )

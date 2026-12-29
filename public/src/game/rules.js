@@ -966,8 +966,13 @@ function changeOptions(t) {
       a.push({ card: c, label: '무작위 시대 2개 추가 · 총 ' + (timeline().length + 2) + '개' })
       continue
     }
-    if (k === 149 || k === 150) {
-      const targets = futures.filter((e) => (k === 149 ? e.tiles.length : e.id !== 7))
+    if (k === 149) {
+      const ids = futures.filter(e => e.tiles.length).map(e => e.id)
+      if (ids.length) a.push({card:c,label:'지역 지정 시작 · '+ids.map(ename).join(' → ')})
+      continue
+    }
+    if (k === 150) {
+      const targets = futures.filter((e) => e.id !== 7)
       if (targets.length) a.push({ card: c, label: targets.map((e) => ename(e.id)).join(' · ') })
       continue
     }
@@ -1185,21 +1190,17 @@ function applyChange(t, a, p) {
     case 148:
       e.until = G.round + 1
       break
-    case 149:
-      for (const f of mutableFuture(t.from).filter((o) => o.tiles.length)) {
-        const x = random(6),
-          r = f.tiles[x],
-          old = r.v
-        if (r.guard.includes(59) && old) {
-          remove(r.guard, 59)
-          log(ename(f.id) + ' · 역사 보존 장치로 방어')
-          continue
-        }
-        r.v -= 3
+    case 149: {
+      event.outcome=t.targets.map(({e,x}) => {
+        const r=tile(e,x), loss=Math.min(3,r.v)
+        r.v-=loss
         decay(r)
-        log(ename(f.id) + ' · ' + loc(f.id, x) + ' 영향력 −' + (old - r.v))
-      }
+        const line=ename(e)+' · '+loc(e,x)+' 영향력 −'+loss
+        log('나비효과 · '+line)
+        return line
+      }).join(' / ')
       break
+    }
     case 150:
       for (const f of mutableFuture(t.from).filter((o) => o.id !== 7)) replaceEra(f)
       break
@@ -1213,6 +1214,8 @@ function applyChange(t, a, p) {
 }
 function choices(t = pending()) {
   let p = P(t.who)
+  if (t.kind === 'butterfly')
+    return E(t.e).tiles.map((r,x)=>({type:'target',e:t.e,x,label:loc(t.e,x)+' · '+(r.owner<0?'빈 지역':P(r.owner).name+' '+r.v+' → '+Math.max(0,r.v-3))}))
   if (t.kind === 'change') return changeOptions(t)
   if (t.kind === 'seed')
     return combos(seq(6), 2)
@@ -1245,7 +1248,21 @@ function resolve(t, a) {
     else G.deck.unshift(...t.cards)
     return
   }
-  if (t.kind === 'change') {
+  if (t.kind === 'change' && key(c)===149) {
+    const ids=mutableFuture(t.from).filter(e=>e.tiles.length).map(e=>e.id)
+    G.queue.unshift({...t,kind:'butterfly',chosen:c,ids,e:ids[0],targets:[]})
+    return
+  }
+  if(t.kind==='butterfly'){
+    t.targets.push({e:t.e,x:a.x})
+    if(t.targets.length<t.ids.length){
+      t.e=t.ids[t.targets.length]
+      G.queue.unshift(t)
+      return
+    }
+    a={card:t.chosen}
+  }
+  if (t.kind === 'change'||t.kind==='butterfly') {
     applyChange(t, a, p)
     G.used.push(a.card)
     G.changes.unshift(...t.cards.filter(c=>c!==a.card))
@@ -1947,6 +1964,11 @@ function aiChoice(p, t, hard) {
     }
     return winner
   }
+  if(t.kind==='butterfly') return select(({e,x})=>{
+    const r=tile(e,x)
+    if(r.owner<0)return 0
+    return weight(r.owner)*(r.v>3?0.32:1+(E(e).king===r.owner&&list(P(r.owner),e).length===3?5:0))
+  })
   if (t.kind === 'seed')
     return select((z) => {
       const col = s.col.slice()
@@ -1995,22 +2017,8 @@ function aiChoice(p, t, hard) {
           .filter((o) => o.id !== 7)
           .reduce((n, o) => n + reset(o), 0)
       if (k === 149)
-        return mutableFuture(t.from).reduce(
-          (v, o) =>
-            v +
-            o.tiles.reduce(
-              (n, r) =>
-                n +
-                (r.owner < 0 || r.guard.includes(59)
-                  ? 0
-                  : r.v <= 3
-                    ? removal(o, [r])
-                    : 0.32 * weight(r.owner)),
-              0,
-            ) /
-              6,
-          0,
-        )
+        return mutableFuture(t.from).filter(o=>o.tiles.length).reduce((sum,o)=>
+          sum+Math.max(...o.tiles.map(r=>r.owner<0?0:r.v<=3?removal(o,[r]):0.32*weight(r.owner))),0)
       if (k === 122) return e.king === p.id ? 4 : s.count[e.id] === 2 ? 2 : e.king >= 0 ? -3 : 0.4
       if (k === 124) {
         const old = pastState(e.id)

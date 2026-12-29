@@ -1,3 +1,5 @@
+import { makeEffects, effectFor } from './audio/effects.js'
+import { bindAmount } from './ui/amount.js'
 import { influenceTokens } from './game/influence.js'
 import { asset } from './asset.js'
 import { LocalSession } from './net/session.js'
@@ -24,7 +26,7 @@ let g,
   last = [],
   mark = null
 // 화면 설정은 저장된 판과 따로 둔다
-const set = { speed: 'normal', follow: true }
+const set = { speed: 'normal', follow: true, volume: 45 }
 try {
   Object.assign(set, JSON.parse(localStorage.getItem('TP5.set')))
 } catch {}
@@ -33,6 +35,9 @@ const keep = () => {
     localStorage.setItem('TP5.set', JSON.stringify(set))
   } catch {}
 }
+const sounds = makeEffects(()=>set.volume)
+for (const event of ['pointerdown','keydown','touchend','click'])
+  document.addEventListener(event,sounds.unlock,{ capture:true, passive:true })
 const pace = { slow: 1900, normal: 1050, fast: 380 }
 const initial = [
   { name: '나', ai: false },
@@ -264,6 +269,8 @@ function play(action) {
     const old = g,
       was = v.p
     const next = session.send({ action, seat: was.id, revision: g.revision })
+    const cue=effectFor(old,next,action)
+    if(cue)sounds.play(cue,action.n,was.ai)
     modal.close()
     const top = old.log[0],
       count = next.log.findIndex((l) => l[0] === top[0] && l[1] === top[1])
@@ -306,23 +313,14 @@ function play(action) {
 function choose(a) {
   if (a.min != null && a.max > a.min) {
     const label = a.type === 'bid' ? '투자할 토큰' : D[a.card].name
+    let amount
     panel(
       label,
       () =>
-        `<p>${esc(a.label)}</p><div class="step">${item('−', () => change(-1))}<output>${a.n}</output>${item('+', () => change(1))}</div><input type="range" min="${a.min}" max="${a.max}" value="${a.n}"><p class="range"></p>` +
-        item('확정', () => play({ ...a, n: +$('input[type=range]').value }), 'primary'),
+        `<p>${esc(a.label)}</p><div class="step">${item('−', () => amount.change(-1))}<output aria-live="polite">${a.n}</output>${item('+', () => amount.change(1))}</div><input type="range" aria-label="${esc(label)}" min="${a.min}" max="${a.max}" value="${a.n}"><p class="range"></p>` +
+        item('확정', () => play({ ...a, n: amount.read() }), 'primary'),
     )
-    const slider = $('input[type=range]')
-    function change(delta) {
-      slider.value = Number(slider.value) + delta
-      $('output').value = slider.value
-      $('.range').textContent =
-        a.type === 'bid'
-          ? '추가 영향력  +' + slider.value * a.mult + '   ·   남는 토큰  ' + (v.p.money - slider.value)
-          : a.min + ' ~ ' + a.max
-    }
-    slider.oninput = () => change(0)
-    change(0)
+    amount=bindAmount(modal,a,v.p.money,n=>sounds.play('tick',n))
   } else play(a)
 }
 const rule = (key, text) => `<button class="link" data-page="${key}">${text}</button>`
@@ -336,6 +334,7 @@ function promptAction() {
   const t = v.t
   if (!t || v.p.ai) return
   const titles = {
+    butterfly: '나비효과 · 지역 선택',
     change: '미래 개변',
     discard: '손패 정리',
     hit: '방해 카드 대응',
@@ -343,6 +342,10 @@ function promptAction() {
     taint: '첫 지배 · 오염 +3',
   }
   panel(titles[t.kind] || '카드 선택', () => {
+    if (t.kind==='butterfly') {
+      const era = v.eras.find(e=>e.id===t.e)
+      return `<p><b>${t.targets.length+1} / ${t.ids.length}　${esc(era.name)}</b></p><p>한 곳을 고르세요. 마지막 선택 후 각 지역의 영향력이 3씩 줄어듭니다. 빈 지역을 고르면 그 시대에는 변화가 없습니다.</p>`+choices(v.options)
+    }
     if (t.kind === 'change')
       return t.cards
         .map(
@@ -473,6 +476,8 @@ function player(i) {
       }).join('')+
       `<table><tr><th>토큰</th><th>오염</th><th>손패</th><th>지역</th><th>지배</th><th>개변</th></tr><tr class="n">${[q.money, q.dirt, q.hand.length, s.r, s.d, q.changed||0].map((x) => `<td>${x}</td>`).join('')}</tr></table>` +
       `<p>지배 ${s.domainPoints}점 · 최초 개변 ${s.changePoints}점 · 내 색 토큰 1 · 2 · 5 · 10</p>`+
+      (q.next.includes(13)?'<p>시간 강탈 · 다음 차례 행동력 −1</p>':'')+
+      v.eras.flatMap(e=>e.tiles.map((r,x)=>r.block===i?'<p>공간 봉쇄 · '+esc(e.name)+' '+direction[x]+' · 다음 차례 시작까지</p>':'')).join('')+
       v.eras
         .filter((e) => q.e === e.id || e.tiles.some((t) => t.owner === i))
         .map((e) =>
@@ -572,6 +577,10 @@ function settings() {
   panel(
     '설정',
     () =>
+      seg('효과음', [[0,'끄기'],[22,'작게'],[45,'보통'],[80,'크게']], set.volume, x=>{
+        put('volume')(x)
+        sounds.update()
+      }) +
       seg('AI 진행 속도', [['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']], set.speed, put('speed')) +
       seg('AI 차례에 화면', [[true, '따라가기'], [false, '그대로']], set.follow, put('follow')) +
       seg('지역 모습', [[false, '인쇄 타일'], [true, '입체 모형']], !!set.models, (x) => {
@@ -581,6 +590,7 @@ function settings() {
       (g
         ? `<div class="pairs">${item('주사위 굴리기', () => {
             close()
+            sounds.play('dice')
             table.roll()
           })}${item('말 모델 바꾸기', () => $('#model').click())}</div><input id="model" hidden type="file" accept=".glb,.gltf"><p class="fine">주사위는 규칙에 쓰지 않습니다. 말 모델은 GLB 또는 glTF 파일이며 지금 화면에만 적용됩니다.</p>`
         : ''),
@@ -675,7 +685,7 @@ function tap(h) {
     if (ok) return drop({ kind: 'card', id: c.c }, h)
     return toast(c.warp ? '위에서 빛나는 시대를 고르세요' : '빛나는 지역을 고르세요')
   }
-  if (h.kind === 'dice') return table.roll()
+  if (h.kind === 'dice') { sounds.play('dice');return table.roll() }
   if (h.kind === 'era') return showEra(h.id)
   if (h.kind === 'pawn') return player(h.id)
   if(h.kind==='deck' && h.id)return future()
@@ -696,8 +706,9 @@ function tap(h) {
       `${tile ? '<img class=region src="' + asset('./print/r' + ((tile.id % 5) * 4 + (Math.floor(tile.id / 5) % 4)) + '.webp') + '">' : ''}<p>${tile ? fields[tile.id % 5] + ' · ' + direction[h.id] + ' · ' + (tile.owner < 0 ? '빈 지역' : esc(g.ps[tile.owner].name) + '의 지역 · 영향력 ' + tile.v) : '중앙 · 인접한 모든 지역으로 이동할 수 있습니다.'}</p>` +
       (tile && tile.owner >= 0 ? '<div class="influence-chips" style="--owner:' + colors[tile.owner] + '">' +
         influenceTokens(tile.v).map(n => '<span>' + n + '</span>').join(' + ') + '</div>' : '') +
+      (current().frozen?'<p>역사의 정체 · '+Math.min(5,current().until)+'라운드 종료까지</p>':'')+
       (tile?.guard || []).map((k) => '<p>' + D.find((d) => d.key === k).name + '</p>').join('') +
-      (tile?.block != null ? '<p>공간 봉쇄</p>' : '') +
+      (tile?.block != null ? '<p>공간 봉쇄 · '+esc(g.ps[tile.block].name)+'의 다음 차례 시작까지</p>' : '') +
       (active() && shown() && g.ap && h.id !== v.p.x ? '<p>한 번에 맞닿은 칸으로만 이동할 수 있습니다.</p>' : '') +
       (shown() ? '' : item('내 시대로 돌아가기', () => showEra(v.p.e))),
   )
@@ -744,7 +755,7 @@ function drop(h, d) {
   toast('표시된 칸에 놓아 주세요.')
 }
 function future(){
- if(v.t?.kind==='change'&&!v.p.ai)return promptAction()
+ if(['butterfly','change'].includes(v.t?.kind)&&!v.p.ai)return promptAction()
  panel('다음 미래 개변',()=>'<p>과거 시대를 처음 지배하면 아래 두 장 중 하나를 사용합니다.</p><div class="revealed">'+g.forecast.map(c=>'<div>'+info(c)+'<b>'+D[c].name+'</b><p>'+D[c].desc+'</p></div>').join('')+'</div><p>덱 '+g.changes.length+'장 · 폐기 '+g.used.length+'장</p>'+rule('change','개변 규칙 보기'))
 }
 const commands = {
@@ -793,6 +804,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.dataset.option != null) return events[+b.dataset.option]?.()
   if (b.classList.contains('printCard')) {
+    sounds.play('card')
     b.classList.toggle('reverse')
     return
   }
@@ -872,6 +884,7 @@ function showTitle() {
 function begin(game) {
   $('#title').hidden = true
   sync(game, true)
+  sounds.play('shuffle')
   if (!g.done && !locked && !v.p.ai) banner('내 차례 · ' + g.round + '라운드', '')
 }
 scenery()
