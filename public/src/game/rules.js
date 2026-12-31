@@ -149,7 +149,7 @@ function eventCard(p, c, detail = '') {
 const cardIds = (type) => D.filter((d) => d.type === type).map((d) => d.id)
 const EDITION = 502
 // 점수와 카드 순환에 쓰는 값. 화면의 설명도 여기서 읽는다.
-const RULE = { goal: 5, common: 3, field: 0, help: 2, gap: 2, guard: 3 }
+const RULE = { goal: 5, common: 3, field: 0, guard: 3 }
 const privateIds = Object.freeze(cardIds('개인 미션')),
   sharedIds = Object.freeze(cardIds('공통 미션'))
 const futureIds = Object.freeze(cardIds('미래 개변'))
@@ -374,11 +374,6 @@ function startTurn() {
       if (t.owner === p.id) t.guard = t.guard.filter((k) => k !== 56)
     }
   if (p.lock.includes(13)) G.ap--
-  if (p.help) {
-    G.ap += p.help
-    log(p.name + ' · 지역이 가장 적어 행동력 +' + p.help)
-    p.help = 0
-  }
   rememberTurn()
 
   log((p.name === '나' ? '내' : p.name + '의') + ' 차례 · ' + ename(p.e))
@@ -400,13 +395,6 @@ function finish() {
     }
     G.step = 0
     for (let p of G.ps) draw(p, 2)
-    // 지역이 가장 적은 사람은 다음 라운드 첫 차례에 행동력을 더 받는다. 모두 같으면 아무도 받지 않는다.
-    {
-      const r = G.ps.map((p) => owned(p).length),
-        low = Math.min(...r),
-        top = Math.max(...r)
-      for (const p of G.ps) p.help = r[p.id] === low && top - low >= RULE.gap ? RULE.help : 0
-    }
     let order = seq(n)
       .map((i) => P((G.lead + i) % n))
       .filter(alive)
@@ -2193,17 +2181,19 @@ export function create(seats) {
   G.revision = 0
   return G
 }
-export function view(game) {
+// seat를 주면 온라인에서 받은, 상대 정보가 가려진 판이다. 남의 차례에는 행동을 계산하지 않는다.
+export function view(game, seat = null) {
   G = game
   const t = pending(),
-    p = actor()
+    p = actor(),
+    off = G.done || (seat !== null && p.id !== seat)
   return {
     p,
     t,
     eras: timeline().map((e) => ({ ...e, name: ename(e.id), frozen: frozen(e) })),
-    basic: t || G.done ? [] : moves(),
-    cards: t || G.done ? {} : Object.fromEntries(p.hand.map((c) => [c, plays(c)])),
-    options: t && !G.done ? choices() : [],
+    basic: t || off ? [] : moves(),
+    cards: t || off ? {} : Object.fromEntries(p.hand.map((c) => [c, plays(c)])),
+    options: t && !off ? choices() : [],
     scores: rank(),
   }
 }

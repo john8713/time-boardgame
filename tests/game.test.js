@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { create, advance, think, view } from '../public/src/game/rules.js'
 import { D } from '../public/src/game/data.js'
-import { createDice } from '../public/src/physics/dice.js'
 const seats = (n, level = 'normal') =>
   Array.from({ length: n }, (_, i) => ({ name: 'P' + i, ai: true, level }))
 const play = (g, a) => advance(g, view(g).p.id, a, g.revision)
@@ -96,21 +95,6 @@ test('manual scoring, including changed missions', () => {
   g.es[7].king = 0
   g.done = true
   assert.equal(view(g).scores[0].total, 19)
-})
-test('Rapier dice settle with two readable faces', async () => {
-  const world = await createDice()
-  for (let k = 0; k < 5; k++) {
-    let results
-    world.roll()
-    for (let i = 0; i < 800 && !results; i++)
-      world.step(
-        1 / 90,
-        () => {},
-        (r) => (results = r),
-      )
-    assert.equal(results.length, 2)
-    assert.ok(results.every((x) => x >= 1 && x <= 6))
-  }
 })
 for (let n = 2; n <= 4; n++)
   test(n + ' seats complete 5 rounds', () => {
@@ -231,7 +215,7 @@ for(const burn of [true,false])test('defend at high pollution, burn='+burn,()=>{
  assert.equal(g.es[7].tiles[1].v,5)
  assert.equal(g.ps[q.id].money,q.money-(burn?0:3))
 })
-for(const mode of ['distance','money','order'])test('fewest regions, shared help and tie by '+mode,()=>{
+for(const mode of ['distance','money','order'])test('fewest regions lead without extra action points, tie by '+mode,()=>{
  let g=create(seats(3))
  g.step=5;g.lead=1;g.turn=0
  for(const p of g.ps){p.hand=[];p.money=10}
@@ -240,9 +224,7 @@ for(const mode of ['distance','money','order'])test('fewest regions, shared help
  if(mode==='money')g.ps[2].money=1
  g=play(g,{type:'end'})
  assert.equal(g.lead,mode==='order'?1:2)
- assert.equal(g.ap,5)
- assert.equal(g.ps[3-g.lead].help,2)
- assert.equal(g.ps[0].help,0)
+ assert.equal(g.ap,3)
 })
 
 import { influenceTokens } from '../public/src/game/influence.js'

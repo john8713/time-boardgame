@@ -5,7 +5,7 @@ for (const key of [
   'rules.pdf',
   ...readdirSync('public/print').map((f) => 'print/' + f),
   ...readdirSync('public/art')
-    .filter((f) => /^(pawn|mid|world|title)/.test(f))
+    .filter((f) => /^(pawn|mid|title|p_(coins?|lock|shield|ice)\b)/.test(f))
     .map((f) => 'art/' + f),
 ])
   assets['./' + key] = read('public/' + key).toString('base64')
@@ -23,7 +23,7 @@ const js = (
   })
 ).outputFiles[0].text
 const prelude = `globalThis.TP_ASSETS=Object.fromEntries(Object.entries(${JSON.stringify(assets)}).map(([k,s])=>[k,URL.createObjectURL(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))],{type:k.endsWith('.pdf')?'application/pdf':'image/webp'}))]));`
-const notices = ['vendor/Three-LICENSE.txt', 'vendor/Rapier-LICENSE.txt', 'fonts/Pretendard-LICENSE.txt', 'fonts/GowunBatang-LICENSE.txt']
+const notices = ['fonts/Pretendard-LICENSE.txt', 'fonts/GowunBatang-LICENSE.txt']
   .map((f) => read('public/' + f, 'utf8'))
   .join('\n')
 const html = read('public/index.html', 'utf8')
@@ -42,4 +42,4 @@ const html = read('public/index.html', 'utf8')
       js.replace(/<\/script/gi, '<\\/script') +
       '</script>',
   )
-writeFileSync(process.argv[2] || 'Time-Paradox-3D.html', html)
+writeFileSync(process.argv[2] || 'Time-Paradox-2D.html', html)

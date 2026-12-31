@@ -3,9 +3,11 @@ import { bindAmount } from './ui/amount.js'
 import { influenceTokens } from './game/influence.js'
 import { asset } from './asset.js'
 import { LocalSession } from './net/session.js'
-import { place, fields, direction } from './game/rules.js'
+import { Online, makeRoom, available, saved } from './net/online.js'
+import { canUndo } from './game/undo.js'
+import { place, fields, direction, view } from './game/rules.js'
 import { D } from './game/data.js'
-import { makeTable } from './render/table.js'
+import { makeTable } from './render/board.js'
 import { colors } from './render/print.js'
 import { $, esc, hud, tools, cardImage, progress } from './ui/hud.js'
 import { openBook, bookOpen } from './ui/book.js'
@@ -22,6 +24,7 @@ let g,
   events = [],
   aim = null,
   tip = '',
+  net = null, // 온라인 방에 있을 때의 연결
   history = [],
   last = [],
   mark = null
@@ -51,13 +54,19 @@ const quick = () => {
   } while (session.game.turn !== 0)
   return session.game
 }
-const active = () => !g.done && !v.t && !v.p.ai && !locked
+const active = () => !g.done && !v.t && !v.p.ai && !locked && !net?.busy
+const backs = () => (net ? (net.room?.undo ?? 0) : history.length)
 const basics = (k) => v.basic.filter((a) => a.type === k)
 const current = () => v.eras.find((z) => z.id === era)
 const shown = () => era === v.p.e
 function toast(text, ms = 2600) {
   const n = $('#notice')
   n.textContent = text
+  // 창이 열려 있어도 알림이 맨 위에 보이게 한다
+  try {
+    if (n.matches(':popover-open')) n.hidePopover()
+    n.showPopover()
+  } catch {}
   n.classList.add('show')
   clearTimeout(timer)
   timer = setTimeout(() => n.classList.remove('show'), ms)
@@ -76,6 +85,7 @@ function panel(title, content, sticky = false) {
 }
 function close() {
   if (modal.open) modal.close()
+  if (net && !net.room?.game) return lobby()
   if (!$('#title').hidden) return showTitle()
   schedule()
 }
@@ -93,9 +103,12 @@ const idle = () => !v.t && !g.ap && !Object.values(v.cards).some((a) => a.length
 function schedule() {
   clearTimeout(aiTimer)
   if (!g || g.done || modal.open || bookOpen() || locked || !$('#title').hidden) return
-  if (v.p.ai) aiTimer = setTimeout(() => play(session.bot()), pace[set.speed])
+  if (net?.busy) return
+  if (v.p.ai) {
+    if (!net) aiTimer = setTimeout(() => play(session.bot()), pace[set.speed])
+  }
   // 할 일이 없으면 저절로 넘어간다. 되돌릴 수 있는 행동이 있으면 조금 더 기다린다.
-  else if (idle()) aiTimer = setTimeout(() => play({ type: 'end' }), history.length ? 2600 : 1300)
+  else if (idle()) aiTimer = setTimeout(() => play({ type: 'end' }), backs() ? 2600 : 1300)
 }
 // 받침에 맞춰 조사를 고른다: j('농장', '을/를')
 const j = (w, pair) => {
@@ -108,7 +121,11 @@ function hint() {
   if (g.done) return { t: '게임이 끝났습니다', s: '결과를 확인하세요' }
   if (locked) return { t: '화면을 넘겨 주세요', s: esc(v.p.name) + ' 님의 차례입니다' }
   if (aim) return { t: D[aim.c]?.name ?? '워프', s: aim.warp ? '위에서 빛나는 시대를 고르세요' : '빛나는 지역을 고르세요' }
-  if (v.p.ai) return { t: esc(v.p.name) + '의 차례', s: esc(last[v.p.id] || '생각하고 있습니다') }
+  if (v.p.ai) {
+    const s = net?.room.seats[v.p.id]
+    return { t: esc(v.p.name) + (v.t ? '의 대응' : '의 차례'), s: s?.kind === 'human' && !s.online ? (s.away ? '연결이 끊겨 AI가 대신합니다' : '연결이 끊겼습니다. 30초 뒤 AI가 대신합니다') : s?.away ? '자리를 비워 AI가 대신합니다' : esc(last[v.p.id] || '생각하고 있습니다') }
+  }
+  if (net?.room.seats[v.p.id].away) return { t: 'AI가 대신하고 있습니다', s: '화면을 누르면 직접 이어서 합니다' }
   if (v.t) return { t: '골라야 할 것이 있습니다', s: '아래의 선택하기를 누르세요' }
   if (era !== v.p.e) return { t: j(current().name, '을/를') + ' 보는 중', s: '내 말은 ' + v.eras.find((e) => e.id === v.p.e).name + '에 있습니다. 오른쪽 집 단추로 돌아갑니다' }
   if (!g.ap) return idle() ? { t: '차례를 마칩니다', s: '행동력을 다 썼습니다' } : { t: '카드를 더 쓸 수 있습니다', s: '금색 테두리 카드를 쓰거나 차례를 마치세요' }
@@ -139,8 +156,9 @@ function display(deal = false) {
     last,
     tip,
     hint: hint(),
-    undo: active() && history.length > 0,
-    auto: active() && idle() && history.length > 0,
+    undo: active() && backs() > 0,
+    auto: active() && idle() && backs() > 0,
+    tags: net?.room.seats.map((s) => (s.kind === 'ai' ? 'AI' : s.away ? 'AI 대신' : s.online ? '' : '끊김')),
     aim: aim?.c,
     aiming: !!aim,
     go: aim?.warp ? aim.actions.map((a) => a.to) : [],
@@ -203,7 +221,7 @@ function sync(game, reset = false) {
   clearTimeout(aiTimer)
   const before = viewer
   g = session.game = game
-  v = session.read()
+  v = net ? view(game, net.room.you) : session.read()
   const humans = g.ps.filter((p) => !p.ai)
   if (reset) {
     history = []
@@ -217,9 +235,8 @@ function sync(game, reset = false) {
   aim = null
   if (reset || !v.p.ai || set.follow || era == null) era = v.t?.e ?? v.p.e
   if (!v.eras.some((e) => e.id === era && e.tiles.length)) era = v.p.e
-  if (!session.save()) toast('브라우저 저장 공간을 확인해 주세요.')
+  if (!net && !session.save()) toast('브라우저 저장 공간을 확인해 주세요.')
   if (reset) {
-    table.home()
     table.shuffle()
   }
   display(reset)
@@ -245,17 +262,9 @@ function sync(game, reset = false) {
   schedule()
 }
 const plain = (s, name) => (s.startsWith(name + ' · ') ? s.slice(name.length + 3) : s)
-// 카드를 뽑거나 상대가 반응하는 행동은 정보가 드러나므로 되돌리지 않는다
-function canUndo(a, old, next) {
-  if (next.serial !== old.serial || next.queue.length || next.changes.length !== old.changes.length) return false
-  if (['move', 'money', 'clean'].includes(a.type)) return true
-  if (a.type !== 'bid' || a.card != null) return false
-  const p = old.ps[old.turn],
-    t = old.es[p.e].tiles[a.x]
-  return t.owner < 0 || t.owner === p.id
-}
 function undo() {
-  if (!active() || !history.length) return toast('되돌릴 행동이 없습니다. 카드와 빼앗기는 되돌릴 수 없습니다.')
+  if (net && active() && backs()) return net.send({ kind: 'undo' })
+  if (net || !active() || !history.length) return toast('되돌릴 행동이 없습니다. 카드와 빼앗기는 되돌릴 수 없습니다.')
   const rest = history.slice(0, -1)
   sync(history.at(-1))
   history = rest
@@ -265,26 +274,42 @@ function undo() {
 }
 function play(action) {
   if (locked || g.done) return
+  if (net) {
+    if (net.busy) return
+    clearTimeout(aiTimer)
+    modal.close()
+    net.send({ kind: 'play', action, revision: g.revision })
+    net.busy = net.ws.readyState === 1
+    return
+  }
   try {
+    arrive(session.send({ action, seat: v.p.id, revision: g.revision }), action)
+  } catch (err) {
+    console.error(err)
+    toast(err.message)
+    schedule()
+  }
+}
+// 방금 둔 행동의 결과를 화면에 옮긴다
+function arrive(next, action) {
     const old = g,
       was = v.p
-    const next = session.send({ action, seat: was.id, revision: g.revision })
     const cue=effectFor(old,next,action)
     if(cue)sounds.play(cue,action.n,was.ai)
-    modal.close()
+    // 온라인에서는 읽고 있던 창을 상대의 행동 때문에 닫지 않는다
+    if (!net || !was.ai) modal.close()
     const top = old.log[0],
       count = next.log.findIndex((l) => l[0] === top[0] && l[1] === top[1])
     const lines = next.log.slice(0, Math.max(0, count)).map((l) => l[1]).reverse(),
       own = lines.filter((l) => !/차례 · /.test(l))
     const did = own.find((l) => l.startsWith(was.name + ' · '))
     if (did) last[was.id] = plain(did, was.name)
-    if (!was.ai && !v.t && canUndo(action, old, next)) history.push(old)
+    if (!net && !was.ai && !v.t && canUndo(action, old, next)) history.push(old)
     else history = []
     const seen = era
     if (!was.ai && next.serial !== old.serial)
       mark = { id: was.id, list: holdings(was.id), names: Object.fromEntries(v.eras.map((e) => [e.id, e.name])) }
     sync(next)
-    if (action.type === 'warp' || next.round !== old.round) table.home()
     if (next.round !== old.round || next.dis.length < old.dis.length) table.shuffle()
     // 바뀐 칸을 깜빡인다
     const a = old.es[era].tiles,
@@ -304,11 +329,6 @@ function play(action) {
     else if (next.round !== old.round) banner(next.round + '라운드', '')
     const important = own.find((l) => /지배|탈취|개변|교체|파괴|시간미아|영향력 −/.test(l)) || own[0]
     if (important && (/지배|탈취|개변|교체|파괴|시간미아/.test(important) || (!was.ai && !/이동$|토큰 \+3|정화|행사$/.test(important)))) toast(important, was.ai ? Math.max(1500, pace[set.speed] * 1.6) : 2600)
-  } catch (err) {
-    console.error(err)
-    toast(err.message)
-    schedule()
-  }
 }
 function choose(a) {
   if (a.min != null && a.max > a.min) {
@@ -347,10 +367,10 @@ function promptAction() {
       return `<p><b>${t.targets.length+1} / ${t.ids.length}　${esc(era.name)}</b></p><p>한 곳을 고르세요. 마지막 선택 후 각 지역의 영향력이 3씩 줄어듭니다. 빈 지역을 고르면 그 시대에는 변화가 없습니다.</p>`+choices(v.options)
     }
     if (t.kind === 'change')
-      return t.cards
+      return '<div class="revealed">' + t.cards
         .map(
           (c) =>
-            info(c) +
+            '<div>' + info(c) +
             (v.options.some((a) => a.card === c)
               ? item(
                   '대상 선택',
@@ -363,9 +383,9 @@ function promptAction() {
                     ),
                   'primary',
                 )
-              : '<small>가능한 대상 없음</small>'),
+              : '<small>가능한 대상 없음</small>') + '</div>',
         )
-        .join('') + rule('change', '개변 규칙 보기')
+        .join('') + '</div>' + rule('change', '개변 규칙 보기')
     if (t.kind === 'discard')
       return (
         '<p>손패가 8장이 될 때까지 버릴 카드를 고르세요.</p>' +
@@ -494,7 +514,12 @@ function player(i) {
         )
         .join('') +
       (i === viewer || g.done ? info(q.goal) : '<p>비공개 미션</p>') +
-      '',
+      (net && !g.done && net.room.host === net.room.you && i !== viewer && net.room.seats[i].kind === 'human'
+        ? item('AI에게 맡기기', () => {
+            net.send({ kind: 'drop', seat: i })
+            close()
+          })
+        : ''),
   )
 }
 function scores() {
@@ -511,7 +536,7 @@ function scores() {
             `<tr class="${won(s) ? 'win' : ''}"><td><i style="--c:${colors[s.p.id]}"></i>${esc(s.p.name)}<small>${D[s.p.goal].name}</small></td><td>${s.r}</td><td>${s.domainPoints}</td><td>${s.changePoints}</td><td>${s.goal ? 5 : 0}</td><td>${s.mission ? 3 : 0}</td><td class="n">${s.total}</td></tr>`,
         )
         .join('') +
-      `</table><div class="pairs">${item('한 판 더', setup, 'main')}${item('판 살펴보기', close)}</div>`,
+      `</table>${net && net.room.host !== net.room.you ? '<p class="fine">방장이 다음 판을 열 수 있습니다.</p>' : ''}<div class="pairs">${net ? (net.room.host === net.room.you ? item('한 판 더', () => net.send({ kind: 'again' }), 'main') : item('방 나가기', leave)) : item('한 판 더', setup, 'main')}${item('판 살펴보기', close)}</div>`,
   )
 }
 function setup() {
@@ -553,23 +578,26 @@ function menu() {
   panel(
     '메뉴',
     () =>
-      item('저장하기', () => {
-        const ok = session.save('manual')
-        close()
-        toast(ok ? '저장했습니다' : '이 브라우저에서는 저장할 수 없습니다')
-      }) +
+      (net
+        ? `<p>방 번호 <b>${net.code}</b></p>`
+        : item('저장하기', () => {
+            const ok = session.save('manual')
+            close()
+            toast(ok ? '저장했습니다' : '이 브라우저에서는 저장할 수 없습니다')
+          })) +
       item('설정', settings) +
       item('조작법', how) +
       item('카드와 지역 도감', gallery) +
-      item(
-        '처음 화면으로',
-        () => {
-          modal.close()
-          showTitle()
-        },
-        'main',
-      ) +
-      '<p class="fine">행동할 때마다 자동으로 저장합니다.</p>',
+      (net
+        ? item('방 나가기', leave, 'main')
+        : item(
+            '처음 화면으로',
+            () => {
+              modal.close()
+              showTitle()
+            },
+            'main',
+          ) + '<p class="fine">행동할 때마다 자동으로 저장합니다.</p>'),
   )
 }
 function settings() {
@@ -582,36 +610,10 @@ function settings() {
         sounds.update()
       }) +
       seg('AI 진행 속도', [['slow', '느리게'], ['normal', '보통'], ['fast', '빠르게']], set.speed, put('speed')) +
-      seg('AI 차례에 화면', [[true, '따라가기'], [false, '그대로']], set.follow, put('follow')) +
-      seg('지역 모습', [[false, '인쇄 타일'], [true, '입체 모형']], !!set.models, (x) => {
-        table.models(x)
-        put('models')(x)
-      }) +
-      (g
-        ? `<div class="pairs">${item('주사위 굴리기', () => {
-            close()
-            sounds.play('dice')
-            table.roll()
-          })}${item('말 모델 바꾸기', () => $('#model').click())}</div><input id="model" hidden type="file" accept=".glb,.gltf"><p class="fine">주사위는 규칙에 쓰지 않습니다. 말 모델은 GLB 또는 glTF 파일이며 지금 화면에만 적용됩니다.</p>`
-        : ''),
+      seg('AI 차례에 화면', [[true, '따라가기'], [false, '그대로']], set.follow, put('follow')),
   )
-  if (g) $('#model').onchange = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    try {
-      await table.loadPawn(viewer ?? 0, url)
-      toast('말을 교체했습니다')
-    } catch {
-      toast('모델을 읽지 못했습니다. 리소스가 포함된 파일을 사용하세요')
-    } finally {
-      close()
-      URL.revokeObjectURL(url)
-    }
-  }
 }
 function how() {
-  const touch = matchMedia('(pointer: coarse)').matches
   panel(
     '조작법',
     () =>
@@ -620,10 +622,9 @@ function how() {
         ['투자', '말이 선 지역에서 투자를 누릅니다. 토큰 더미를 끌어다 놓아도 됩니다.'],
         ['카드', '금색 테두리 카드를 누르거나 대상으로 끌어 놓습니다. 카드에 표시된 행동력을 냅니다.'],
         ['다른 시대 보기', '위쪽 시간선에서 시대를 누릅니다. 집 단추로 돌아옵니다.'],
+        ['작은 지도', '시간선의 육각 칸은 그 시대의 여섯 지역입니다. 색은 주인, 숫자는 영향력입니다.'],
         ['되돌리기', '이동, 토큰 받기, 정화, 빈 지역과 내 지역 투자를 취소합니다.'],
         ['안 눌리는 단추', '흐린 단추를 누르면 이유를 알려 줍니다.'],
-        ['테이블 회전', touch ? '빈 곳을 한 손가락으로 끕니다.' : '빈 곳을 끕니다. 오른쪽 단추로 끌면 이동합니다.'],
-        ['확대', touch ? '두 손가락으로 벌립니다.' : '휠을 굴립니다.'],
       ]
         .map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`)
         .join('')}</dl>`,
@@ -673,7 +674,6 @@ function showEra(id) {
   era = id
   close()
   display()
-  table.home()
 }
 function tap(h) {
   if (!h) return
@@ -685,7 +685,6 @@ function tap(h) {
     if (ok) return drop({ kind: 'card', id: c.c }, h)
     return toast(c.warp ? '위에서 빛나는 시대를 고르세요' : '빛나는 지역을 고르세요')
   }
-  if (h.kind === 'dice') { sounds.play('dice');return table.roll() }
   if (h.kind === 'era') return showEra(h.id)
   if (h.kind === 'pawn') return player(h.id)
   if(h.kind==='deck' && h.id)return future()
@@ -769,10 +768,7 @@ const commands = {
   setup,
   scores,
   prompt: promptAction,
-  home: () => {
-    table.home()
-    showEra(v.p.e)
-  },
+  home: () => showEra(v.p.e),
   log: () => toggleLog(),
   end: () => {
     if (g.ap)
@@ -859,10 +855,8 @@ $('#hand').onpointerdown = (e) => {
   el.onpointercancel = release
 }
 // 첫 화면
-const sky = $('#sky')
 function scenery() {
   const tall = innerWidth / innerHeight < 0.8
-  sky.style.backgroundImage = `url(${asset(tall ? './art/world_tall.webp' : './art/world.webp')})`
   $('#title').style.setProperty('--art', `url(${asset(tall ? './art/title_tall.webp' : './art/title.webp')})`)
 }
 addEventListener('resize', scenery)
@@ -876,11 +870,155 @@ function showTitle() {
   $('#title').innerHTML = `<section><h1>타임 패러독스</h1><p>과거를 차지해 남의 미래를 지우는 시간여행 보드게임입니다.</p>
  ${live ? item(`이어 하기<small>${data.game.round}라운드</small>`, () => begin(data.game), 'main') : ''}
  ${item('바로 시작<small>나와 AI 셋</small>', () => begin(quick()), live ? '' : 'main')}
- ${item('인원 정하기', setup)}
+ ${item('온라인 대전<small>방 번호로 모이기</small>', () => online())}
+ ${item('한 기기에서 함께하기', setup)}
  <div class="pairs">${item('규칙서', () => book())}${item('불러오기', () => (old ? begin(old.game) : toast('저장된 게임이 없습니다')), old ? '' : 'off')}${item('조작법', how)}${item('설정', settings)}</div>
  <p class="fine">2~4인, 5라운드. 게임 디자인 최홍준</p></section>`
   $('#title').hidden = false
 }
+// ── 온라인 ──
+const LEVEL = { easy: '쉬움', normal: '보통', hard: '어려움' }
+const link = () => location.origin + location.pathname + '?room=' + net.code
+const address = (code) => window.history.replaceState(null, '', code ? '?room=' + code : location.pathname)
+function online(code = '') {
+  if (!available())
+    return panel('온라인 대전', () => '<p>온라인 대전은 인터넷에 올린 게임 주소에서만 할 수 있습니다. 내려받은 파일로 열면 서버와 이어지지 않습니다.</p>')
+  panel(
+    '온라인 대전',
+    () =>
+      `<label class="field">이름<input id="nick" maxlength="9" autocomplete="off" value="${esc(saved.name)}" placeholder="여행자"></label>` +
+      item('방 만들기', () => enter(''), code ? '' : 'main') +
+      `<label class="field">방 번호<input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}" placeholder="다섯 글자"></label>` +
+      item('참가하기', () => enter($('#code').value), code ? 'main' : '') +
+      '<p class="fine">2~4명이 함께합니다. 빈자리에는 AI를 넣을 수 있습니다.</p>',
+  )
+}
+async function enter(code, quiet) {
+  if (!quiet) saved.name = $('#nick').value.trim()
+  const want = code.toUpperCase().replace(/\s/g, '')
+  try {
+    if (code && !/^[A-Z2-9]{5}$/.test(want)) throw Error('방 번호 다섯 글자를 확인하세요')
+    if (net) return
+    connect(want || (await makeRoom()))
+  } catch (err) {
+    toast(err.message)
+  }
+}
+function connect(code) {
+  if (net) return
+  let live = false
+  const me = new Online(code, saved.name, {
+    state(m, old) {
+      if (net !== me) return
+      address(code)
+      if (!m.game) {
+        live = false
+        g = null
+        clearTimeout(aiTimer)
+        toggleLog(false)
+        if (bookOpen()) $('#book').close()
+        if (old && !old.game && m.seats.length > old.seats.length) sounds.play('move')
+        return lobby()
+      }
+      if (!live || !old?.game) {
+        // 새 판이 시작되었거나 다시 들어왔다
+        live = true
+        modal.close()
+        $('#title').hidden = true
+        const start = m.game.serial === 1 && !m.act
+        sync(m.game, true)
+        if (start) sounds.play('shuffle')
+        if (!g.done && !v.t) banner(v.p.ai ? esc(v.p.name) + '의 차례' : '내 차례 · ' + g.round + '라운드', '')
+        return
+      }
+      if (m.seq === old.seq + 1 && m.act && m.act.type !== 'undo') return arrive(m.game, m.act)
+      if (m.seq !== old.seq) {
+        sync(m.game)
+        if (m.act?.type === 'undo' && m.act.by === m.you) toast('되돌렸습니다')
+        return
+      }
+      // 접속 상태만 바뀌었다
+      m.seats.forEach((s, i) => {
+        const o = old.seats[i]
+        if (i === m.you || !o) return
+        if (o.kind === 'human' && s.kind === 'ai') toast(s.name + ' 자리를 AI가 이어받습니다')
+        else if (s.kind === 'human' && o.online !== s.online) toast(s.name + (s.online ? ' 님이 돌아왔습니다' : ' 님의 연결이 끊겼습니다'))
+      })
+      g = session.game = m.game
+      v = view(g, m.you)
+      display()
+      schedule()
+    },
+    error(text, first) {
+      toast(text)
+      if (first) {
+        me.end()
+        quit()
+      }
+    },
+    closed(text) {
+      quit()
+      if (text) toast(text, 4500)
+    },
+    link(ok) {
+      toast(ok ? '다시 연결되었습니다' : '연결이 끊겼습니다. 다시 연결하는 중입니다', ok ? 1800 : 60000)
+    },
+  })
+  net = me
+  panel('온라인 대전', () => '<p>방에 들어가는 중입니다.</p>' + item('취소', () => (me.leave(), quit())), true)
+}
+function quit() {
+  net = null
+  g = null
+  address('')
+  clearTimeout(aiTimer)
+  if (modal.open) modal.close()
+  showTitle()
+}
+function leave() {
+  const go = () => {
+    net.leave()
+    quit()
+  }
+  if (!net.room?.game || net.room.game.done) return go()
+  panel('방 나가기', () => '<p>지금 나가면 남은 판은 AI가 대신 둡니다. 다시 들어올 수 없습니다.</p>' + item('나가기', go, 'main') + item('계속하기', close))
+}
+function lobby() {
+  const m = net.room
+  if (!m) return
+  $('#title').hidden = false
+  const host = m.host === m.you
+  const send = (o) => () => net.send(o)
+  panel(
+    '방 번호 ' + net.code,
+    () =>
+      `<div class="pairs">${item('초대 링크 복사', async () => {
+        try {
+          await navigator.clipboard.writeText(link())
+          toast('링크를 복사했습니다')
+        } catch {
+          toast(link(), 6000)
+        }
+      })}${item('방 나가기', leave)}</div>` +
+      [0, 1, 2, 3]
+        .map((i) => {
+          const s = m.seats[i]
+          if (!s) return `<div class="seat empty" style="--c:#cfc4ad"><i></i><span>빈자리</span></div>`
+          const tag = i === m.you ? '나' : i === m.host ? '방장' : s.kind === 'human' && !s.online ? '끊김' : ''
+          return `<div class="seat" style="--c:${colors[i]}"><i></i><span><b>${esc(s.name)}</b>${tag ? ' <small>' + tag + '</small>' : ''}</span>${
+            s.kind === 'ai' ? (host ? item('AI ' + LEVEL[s.level], send({ kind: 'level', seat: i, level: { easy: 'normal', normal: 'hard', hard: 'easy' }[s.level] })) : '<small>AI ' + LEVEL[s.level] + '</small>') : ''
+          }${host && i !== m.you ? item('빼기', send({ kind: 'drop', seat: i })) : ''}</div>`
+        })
+        .join('') +
+      (host
+        ? (m.seats.length < 4 ? item('빈자리에 AI 넣기', send({ kind: 'ai' })) : '') + item('게임 시작', send({ kind: 'start' }), m.seats.length < 2 ? 'off' : 'main')
+        : '<p>방장이 시작하면 바로 게임이 열립니다.</p>') +
+      '<p class="fine">친구에게 방 번호나 링크를 알려 주세요. 선공은 무작위로 정합니다.</p>',
+    true,
+  )
+}
+// 자리를 비운 사이 AI가 두고 있었다면, 화면을 누르는 순간 돌아온다
+document.addEventListener('pointerdown', () => net?.room?.seats[net.room.you]?.away && net.send({ kind: 'back' }), true)
 function begin(game) {
   $('#title').hidden = true
   sync(game, true)
@@ -900,23 +1038,20 @@ try {
       const box = (s) => $(s).getBoundingClientRect(),
         tall = innerWidth / innerHeight < 0.9
       if(tall)$('#forecast').style.top=(box('#players').bottom+4)+'px'
-      if (tall) return { tall, l: 4, r: innerWidth - 4, t: box('#forecast').bottom + 4, b: box('#tools').top - (innerHeight > 760 ? 70 : 6) }
+      if (tall) return { tall, l: 4, r: innerWidth - 4, t: Math.max(box('#forecast').bottom, box('#players').bottom) + 6, b: box('#tools').top - (innerHeight > 760 ? 70 : 6) }
       const low = innerHeight < 560
       // 판과 행동 단추가 한 줄에 서도록 좌우 여백을 같게 둔다
       const side = box('#players').right + 4
-      return { tall, l: side, r: innerWidth - side, t: box('#eras').bottom + 6, b: box('#acts').bottom - (low ? 42 : 52) }
+      return { tall, l: side, r: innerWidth - side, t: box('#eras').bottom + (low ? 5 : 10), b: box('#acts').top - (low ? 4 : 10) }
     },
     reset: () => display(),
-    view: (c) => {
-      sky.style.transform = `translate(${(-c.x * 0.9 - Math.sin(c.yaw) * 3).toFixed(2)}%, ${(-c.z * 0.9 - (c.pitch - 52) * 0.05).toFixed(2)}%) scale(${(1.1 + (c.zoom - 1) * 0.16).toFixed(3)})`
-    },
-    rolled: (ns) => toast('주사위　' + ns.join(' + ') + ' = ' + (ns[0] + ns[1])),
   })
-  if (set.models) table.models(true)
   showTitle()
   $('#loading').remove()
+  // 초대 링크로 들어왔거나, 하던 온라인 판에서 새로고침했다
+  const invited = new URLSearchParams(location.search).get('room')?.toUpperCase()
+  if (invited && available()) saved.room?.code === invited ? connect(invited) : online(invited)
 } catch (err) {
   console.error(err)
-  $('#loading').textContent =
-    '3D 테이블을 열 수 없습니다. WebGL 2 지원 및 하드웨어 가속을 확인해 주세요. ' + err.message
+  $('#loading').textContent = '게임을 열 수 없습니다. ' + err.message
 }

@@ -84,13 +84,11 @@ function timeline(g, v, era, go) {
         here = g.ps.filter((p) => p.e === e.id),
         king = e.king >= 0 ? g.ps[e.king] : null
       const cells = open
-        ? e.tiles
-            .map((t) => `<i style="${t.owner >= 0 ? `background:${colors[t.owner]}` : ''}"></i>`)
-            .join('')
-        : ''
-      const state = !open ? '닫힘' : e.frozen ? '정체 · '+Math.min(5,e.until)+'R까지' : king ? esc(king.name) + ' 지배' : '지배자 없음'
-      return `<button data-era="${e.id}" class="${open ? '' : 'locked'} ${e.id === era ? 'on' : ''} ${v.p.e === e.id && !g.done ? 'now' : ''} ${go.includes(e.id) ? 'go' : ''}" style="--king:${king ? colors[king.id] : 'transparent'}" aria-label="${e.name} · ${state}">
- <img src="${asset('./art/mid' + e.id + '_' + Number(!!e.alt) + '.webp')}" alt=""><span><b>${e.name}</b><small>${state}</small>${(e.ruled??e.seen).includes(e.alt)?'<mark title="이 면의 최초 지배 완료">✓</mark>':''}<u>${cells || icon('lock')}</u></span>
+        ? e.tiles.map((t) => (t.owner >= 0 ? `<i class="own" style="background:${colors[t.owner]}">${t.v}</i>` : '<i></i>')).join('')
+        : '<i></i>'.repeat(6)
+      const state = !open ? '닫힘' : e.frozen ? '정체 · '+Math.min(5,e.until)+'R까지' : king ? esc(king.name) + ' 지배' : ''
+      return `<button data-era="${e.id}" class="${open ? '' : 'locked'} ${e.id === era ? 'on' : ''} ${v.p.e === e.id && !g.done ? 'now' : ''} ${go.includes(e.id) ? 'go' : ''}" style="--king:${king ? colors[king.id] : 'transparent'}" aria-label="${e.name} · ${state || '지배자 없음'}">
+ <u class="map">${cells}<i>${open ? '' : icon('lock')}</i></u><span><b>${e.name.replace(/(시대|초기|후기|왕국|왕조|연맹|문명|혁명|공화국|지능령)$/, '<wbr>$1')}</b><small>${state}</small>${(e.ruled??e.seen).includes(e.alt)?'<mark title="이 면의 최초 지배 완료">✓</mark>':''}</span>
  <s>${here.map((p) => `<i style="background:${colors[p.id]}" title="${esc(p.name)}"></i>`).join('')}</s></button>`
     })
     .join('')
@@ -124,7 +122,7 @@ export function hud(g, v, viewer, era, ui = {}) {
       const s = v.scores.find((z) => z.p.id === i),
         line = ui.last?.[i]
       return `<button class="person ${p.id === i && !g.done ? 'active' : ''}" style="--c:${colors[i]}" data-cmd="player-${i}" aria-label="${esc(q.name)}, ${s.total}점, 토큰 ${q.money}, 오염 ${q.dirt}, 지역 ${s.r}">
- <strong><span>${esc(q.name)}</span>${i === g.lead ? '<small>선공</small>' : ''}${g.turn===i&&!g.done?`<small class="leftAP">AP ${g.ap}</small>`:''}<em>${s.total}점</em></strong>
+ <strong><span>${esc(q.name)}</span>${ui.tags?.[i] ? `<small class="tag">${ui.tags[i]}</small>` : ''}${i === g.lead ? '<small>선공</small>' : ''}${g.turn===i&&!g.done?`<small class="leftAP">AP ${g.ap}</small>`:''}<em>${s.total}점</em></strong>
  <span class="stats"><i>토큰 <b>${q.money}</b></i><i class="${q.dirt >= 7 ? 'bad' : q.dirt >= 4 ? 'warn' : ''}">오염 <b>${q.dirt}</b></i><i>지역 <b>${s.r}</b></i></span>${line ? `<q>${esc(line)}</q>` : ''}</button>`
     })
     .join('')

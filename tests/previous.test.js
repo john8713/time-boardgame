@@ -41,6 +41,8 @@ test('2.6 disputed 30-turn example, 2.7 shared tiles and three linked changes',(
  '5 i3 +/5 i4 +/0 w3 1/6 i5 +/6 i6 +/i1 2 i1',
  '0 2 i4 3 i5/1 i6 2/3 i1 - - 4/+ 1 i2/+ 2 i2/i1 5 i1'
  ].join('/').split('/')){
+  // 2.6판 기록에서 추가 행동력을 받았던 세 차례. 2.8판에서 없앤 규칙이므로 기록 재현에만 직접 더한다.
+  if([13,25,27].includes(g.serial))g.ap+=2
   for(const token of turn.split(' ')){
    let {basic,cards}=view(g),n=+token.slice(1)
    if(token==='f')go(cards[id(29)][0])

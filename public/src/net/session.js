@@ -1,6 +1,5 @@
 import { advance, think, view, create, EDITION } from '../game/rules.js'
-// The local authority can be swapped for a room on a Worker. Sessions only accept
-// commands for the current seat and revision. Never trust client snapshots online.
+// 한 기기에서 하는 판. 온라인 판은 online.js와 서버의 src/match.js가 맡는다.
 export class LocalSession {
   constructor(game) {
     this.game = game
@@ -36,22 +35,5 @@ export class LocalSession {
     } catch {
       return null
     }
-  }
-}
-export class RoomChannel extends EventTarget {
-  constructor(url) {
-    super()
-    this.socket = new WebSocket(url)
-    this.socket.onmessage = ({ data }) => {
-      const msg = JSON.parse(data)
-      this.dispatchEvent(new CustomEvent(msg.type, { detail: msg }))
-    }
-    this.socket.onclose = () => this.dispatchEvent(new Event('disconnect'))
-  }
-  send({ action, revision }) {
-    this.socket.send(JSON.stringify({ type: 'play', action, revision }))
-  }
-  close() {
-    this.socket.close()
   }
 }
